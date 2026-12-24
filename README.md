@@ -1,4 +1,8 @@
 # SpendWise – Expense Tracker
+## 🚀 Live Demo
+
+[Open SpendWise](https://resonant-rabanadas-d727c5.netlify.app/)
+
 
 A Flutter-based personal expense tracking application built with Dart. SpendWise helps users record daily expenses, manage monthly budgets, and understand their spending habits through interactive analytics.
 
