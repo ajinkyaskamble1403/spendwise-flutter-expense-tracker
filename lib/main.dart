@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:html' as html;
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -848,6 +849,68 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+
+  // ======================================================
+  // CSV EXPORT
+  // ======================================================
+
+  String _csvCell(String value) {
+    // Prevent spreadsheet formula injection for user-entered text.
+    final safeValue = value.startsWith(RegExp(r'^[=+\-@]'))
+        ? "'$value"
+        : value;
+    return '"${safeValue.replaceAll('"', '""')}"';
+  }
+
+  Future<void> exportExpensesCsv() async {
+    if (expenses.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('There are no expenses to export yet.')),
+      );
+      return;
+    }
+
+    final rows = <List<String>>[
+      ['Title', 'Amount (INR)', 'Category', 'Description', 'Date', 'Time'],
+      ...expenses.map((expense) => [
+            expense.title,
+            expense.amount.toStringAsFixed(2),
+            expense.category,
+            expense.description,
+            formatDate(expense.date),
+            formatTime(expense.date),
+          ]),
+    ];
+
+    final csv = rows
+        .map((row) => row.map(_csvCell).join(','))
+        .join('\r\n');
+
+    // UTF-8 BOM helps spreadsheet applications recognise UTF-8 correctly.
+    final blob = html.Blob(['\uFEFF$csv'], 'text/csv;charset=utf-8');
+    final objectUrl = html.Url.createObjectUrlFromBlob(blob);
+    final anchor = html.AnchorElement(href: objectUrl)
+      ..setAttribute(
+        'download',
+        'spendwise_expenses_${DateTime.now().year}'
+            '${DateTime.now().month.toString().padLeft(2, '0')}'
+            '${DateTime.now().day.toString().padLeft(2, '0')}.csv',
+      )
+      ..style.display = 'none';
+
+    html.document.body?.children.add(anchor);
+    anchor.click();
+    anchor.remove();
+
+    await Future<void>.delayed(const Duration(seconds: 1));
+    html.Url.revokeObjectUrl(objectUrl);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Your expenses have been exported to CSV.')),
+    );
+  }
+
   // ======================================================
   // FORMATTING
   // ======================================================
@@ -1382,6 +1445,18 @@ class _HomePageState extends State<HomePage> {
         const ListTile(leading: Icon(Icons.palette_outlined, color: Color(0xFFB69CFF)), title: Text('Appearance'), subtitle: Text('Premium dark • Royal Purple', style: TextStyle(color: Color(0xFF9693A3))), contentPadding: EdgeInsets.zero),
         const Divider(),
         ListTile(leading: const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFFB69CFF)), title: const Text('Monthly budget'), subtitle: Text(formatMoney(monthlyBudget), style: const TextStyle(color: Color(0xFF9693A3))), trailing: const Icon(Icons.chevron_right), contentPadding: EdgeInsets.zero, onTap: editBudget),
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.download_outlined, color: Color(0xFFB69CFF)),
+          title: const Text('Export expenses'),
+          subtitle: const Text(
+            'Download your transactions as a CSV file',
+            style: TextStyle(color: Color(0xFF9693A3)),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          contentPadding: EdgeInsets.zero,
+          onTap: exportExpensesCsv,
+        ),
         const Divider(),
         ListTile(leading: const Icon(Icons.delete_sweep_outlined, color: Color(0xFFFF667A)), title: const Text('Clear all transactions'), subtitle: const Text('This action cannot be undone.', style: TextStyle(color: Color(0xFF9693A3))), contentPadding: EdgeInsets.zero, onTap: _clearAllTransactions),
       ])),
